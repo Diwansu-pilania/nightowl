@@ -3,7 +3,7 @@ import { StatusBar } from "./status-bar";
 import { CommandMenu } from "./command-menu";
 import {useRef,useCallback,useEffect} from "react";
 import type { TextareaRenderable } from "@opentui/core";
-import { useKeyboard, useRenderer } from "@opentui/react";
+import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react";
 import { useCommandMenu } from "./command-menu/use-command-menu";
 import type { Command } from "./command-menu/types";
 import { COMMANDS } from "./command-menu/commands";
@@ -25,6 +25,7 @@ export function InputBar({disabled}:Props){
     const textareaRef=useRef<TextareaRenderable | null>(null);
     const onSubmitRef= useRef<()=>void>(()=>{});
     const renderer= useRenderer();
+    const { width }= useTerminalDimensions();
     const toast= useToast();
     const chat= useChat();
     const {
@@ -44,36 +45,46 @@ export function InputBar({disabled}:Props){
         handleContentChange(text);
     },[]);
 
-    const handleSubmit= useCallback(()=>{
-        if(disabled)return;
+    const sending= useRef(false);
+    const handleSubmit= useCallback(async ()=>{
+        if(disabled || sending.current)return;
         const textarea = textareaRef.current;
         if(!textarea)return;
         const text = textarea.plainText.trim();
         if(text.length ===0)return;
         // send() refuses while a reply is still streaming; keep the user's
         // text in the box instead of throwing it away.
-        if(!chat.send(text)){
-            if(chat.status === "streaming") toast.show({message:"NightOwl is still replying. Press Esc to stop it."});
+        if(chat.status === "streaming"){
+            toast.show({message:"NightOwl is still replying. Press Esc to stop it."});
             return;
         }
-        textarea.setText("");
+        sending.current = true;
+        try{
+            // Clear only once the backend has saved the message, and only if
+            // the user hasn't started editing it meanwhile.
+            if(await chat.send(text) && textarea.plainText.trim() === text) textarea.setText("");
+        }catch(error){
+            toast.show({message: error instanceof Error ? error.message : String(error), variant:"error"});
+        }finally{
+            sending.current = false;
+        }
     },[disabled,chat.send,chat.status,toast]);
 
     const handleCommand= useCallback((
-        command: Command | undefined
+        command: Command | undefined,
+        args = "",
     )=>{
         const textarea = textareaRef.current;
         if(!textarea || !command)return;
         textarea.setText("");
-        if(command.action){
-            command.action({
-                exit:()=>renderer.destroy(),
-                toast,
-                chat,
-            });
-        }else{
-            textarea.insertText(command.value + " ");
-        }
+        // A command can fail (for example, the backend stopped): always report it.
+        Promise.resolve().then(()=>command.action({
+            exit:()=>renderer.destroy(),
+            copy:(text)=>renderer.copyToClipboardOSC52(text),
+            toast,
+            chat,
+            args,
+        })).catch((error)=>toast.show({message: error instanceof Error ? error.message : String(error), variant:"error"}));
     },[renderer,toast,chat]);
 
     // Esc stops a streaming reply. When the command menu is open, Esc belongs
@@ -83,13 +94,21 @@ export function InputBar({disabled}:Props){
     useKeyboard((key)=>{
         // The renderer is created with exitOnCtrlC:false, so quitting is our job.
         if(key.ctrl && key.name === "c"){
+            // With text selected, Ctrl+C means copy, as in other terminals.
+            const selected = renderer.getSelection()?.getSelectedText();
+            if(selected){
+                const copied = renderer.copyToClipboardOSC52(selected);
+                renderer.clearSelection();
+                toast.show(copied ? {message:"Copied the selection.", variant:"success"} : {message:"This terminal does not support copying.", variant:"error"});
+                return;
+            }
             renderer.destroy();
             return;
         }
         if(disabled)return;
         if(key.name !== "escape" || showCommandMenu)return;
         if(chat.status === "streaming"){
-            chat.stop();
+            chat.stop().catch((error)=>toast.show({message: error instanceof Error ? error.message : String(error), variant:"error"}));
         }
     });
 
@@ -111,9 +130,12 @@ export function InputBar({disabled}:Props){
     onSubmitRef.current=()=>{
         if(disabled)return;
         // A pasted command + Enter can arrive before React renders the menu.
-        const exactCommand = COMMANDS.find((command) => command.value === textareaRef.current?.plainText.trim());
-        if(exactCommand){
-            handleCommand(exactCommand);
+        const [, name, args = ""] = textareaRef.current?.plainText.trim().match(/^(\/\w+)(?:\s+([\s\S]*))?$/) ?? [];
+        const typedCommand = COMMANDS.find((command) => command.value === name);
+        if(typedCommand){
+            // Never send a command to the model because it has text after it.
+            if(args && !typedCommand.argument) toast.show({message:`${typedCommand.value} doesn't take any text. Remove it to run the command.`});
+            else handleCommand(typedCommand, args);
             return;
         }
         if(showCommandMenu){
@@ -121,7 +143,7 @@ export function InputBar({disabled}:Props){
             handleCommand(command);
             return;
         }
-        handleSubmit();
+        void handleSubmit();
     };
 
     return (
@@ -161,9 +183,10 @@ export function InputBar({disabled}:Props){
                         ref={textareaRef}
                         maxHeight={8}
                         focused={!disabled}
+                        onMouseDown={(event)=>{ if(disabled) event.preventDefault(); }}
                         keyBindings={TEXTAREA_KEY_BINDINGS}
                         onContentChange={handelTextareaContentChange}
-                        placeholder="Ask anything...  (type / for commands)"
+                        placeholder={width < 56 ? "Ask anything..." : "Ask anything...  (type / for commands)"}
                     />
                     <StatusBar/>
                 </box>

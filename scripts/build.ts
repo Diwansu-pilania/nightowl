@@ -1,7 +1,16 @@
-import { resolve } from "node:path";
+import { copyFileSync, mkdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
-const output = `dist/nightowl${process.platform === "win32" ? ".exe" : ""}`;
+const exe = process.platform === "win32" ? ".exe" : "";
+
+// The Rust backend owns sessions, storage and providers; it ships next to the UI binary.
+const cargo = Bun.spawn(["cargo", "build", "--release", "--locked", "--manifest-path", "backend/Cargo.toml"], { cwd: root, stdout: "inherit", stderr: "inherit" });
+if (await cargo.exited !== 0) process.exit(1);
+mkdirSync(join(root, "dist"), { recursive: true });
+copyFileSync(join(root, "backend", "target", "release", `nightowl-backend${exe}`), join(root, "dist", `nightowl-backend${exe}`));
+
+const output = `dist/nightowl${exe}`;
 const child = Bun.spawn([
     process.execPath, "build", "--compile",
     "--no-compile-autoload-dotenv", "--no-compile-autoload-bunfig",
@@ -9,4 +18,4 @@ const child = Bun.spawn([
 ], { cwd: root, stdout: "inherit", stderr: "inherit" });
 const code = await child.exited;
 if (code !== 0) process.exit(code);
-console.log(`Built ${output} for ${process.platform}/${process.arch}. Test on the target OS before distributing.`);
+console.log(`Built ${output} and dist/nightowl-backend${exe} for ${process.platform}/${process.arch}. Test on the target OS before distributing.`);

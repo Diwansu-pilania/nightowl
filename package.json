@@ -7,12 +7,13 @@
   "engines": { "bun": ">=1.4.2" },
   "workspaces": ["packages/*"],
   "scripts": {
-    "dev:cli":"bun run --watch packages/cli/src/index.tsx",
-    "start": "bun run packages/cli/src/index.tsx",
+    "build:backend": "cargo build --release --locked --manifest-path backend/Cargo.toml",
+    "dev:cli": "cargo build --manifest-path backend/Cargo.toml && bun run --watch packages/cli/src/index.tsx",
+    "start": "cargo build --release --manifest-path backend/Cargo.toml && bun run packages/cli/src/index.tsx",
     "build:cli": "bun run scripts/build.ts",
     "package:release": "bun run scripts/package-release.ts",
     "smoke:package": "bun run scripts/smoke-package.ts",
-    "test": "bun run --filter '*' test",
+    "test": "cargo test --locked --manifest-path backend/Cargo.toml && cargo build --locked --manifest-path backend/Cargo.toml && bun run --filter '*' test",
     "typecheck": "bun run --filter '*' typecheck"
   }
 }

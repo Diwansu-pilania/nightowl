@@ -59,7 +59,7 @@ Manual model IDs can be supplied even when the catalog is unavailable; actual
 account/model availability and credits are determined when a reply is requested.
 
 Ollama uses `/api/tags` and `/api/show` for installed-model discovery/validation,
-and `/v1/chat/completions` through the existing AI SDK for chat. URL normalization
+and `/v1/chat/completions` for chat (streamed by the Rust backend's HTTP client). URL normalization
 accepts a server origin or `/v1` URL, including a reverse-proxy path prefix.
 Advertised model limits are not treated as the effective running context size.
 Model downloads and server startup remain user actions.

@@ -16,11 +16,8 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@nightowl/core": "workspace:*",
-    "@ai-sdk/openai-compatible": "^3.0.87",
     "@opentui/core": "^0.5.11",
     "@opentui/react": "^0.5.11",
-    "ai": "^7.0.165",
     "marked": "17.0.1",
     "react": "^19.2.8"
   },

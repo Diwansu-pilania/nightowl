@@ -5,7 +5,7 @@ you switch models. **v0.1.0-alpha.2** connects to cloud models through
 **OpenRouter** or local models through **Ollama**. This is a continuity alpha;
 file editing and command execution are planned for a later release.
 
-Built with TypeScript, React, Bun, and [OpenTUI](https://github.com/sst/opentui).
+Built with a Rust backend and a TypeScript, React, Bun, and [OpenTUI](https://github.com/sst/opentui) terminal UI.
 
 ## Terminal demo
 
@@ -36,9 +36,10 @@ chat uses OpenRouter. [Recording details](docs/media/README.md).
 
 ## How it fits together
 
-The terminal UI renders a session owned by `packages/core`. The core builds
-budgeted context, saves conversation state locally, and streams replies through
-the selected provider. The diagram separates NightOwl's local state from the
+The terminal UI renders a session owned by the Rust backend (`backend/`), which
+runs as a child process and talks to the UI over JSON lines on stdin/stdout. The
+backend builds budgeted context, saves conversation state locally, and streams
+replies through the selected provider. API keys never leave the backend. The diagram separates NightOwl's local state from the
 model services it connects to.
 
 ![NightOwl architecture: terminal UI, session controller, context builder, SQLite storage, and OpenRouter or Ollama](docs/diagrams/architecture.png)
@@ -68,7 +69,8 @@ the publisher. Only download from this repository's releases.
 
 ### From source
 
-Requires Git and [Bun](https://bun.sh) **1.4.2**.
+Requires Git, [Bun](https://bun.sh) **1.4.2**, and a stable [Rust](https://rustup.rs) toolchain
+(`cargo` on `PATH`). `bun run start` builds the backend before launching.
 
 ```bash
 git clone https://github.com/Diwansu-pilania/nightowl.git
@@ -110,7 +112,7 @@ generation, and never automatically restarts a failed reply. OpenRouter credit
 and rate-limit errors suggest `/models` so you can continue with another model.
 
 In the model list, Ctrl+R refreshes, Ctrl+E changes connection settings, and
-Ctrl+M accepts a model ID manually. OpenRouter IDs entered manually are checked
+Ctrl+O accepts a model ID manually. OpenRouter IDs entered manually are checked
 for availability when you send a message. Ollama checks that the model exists
 on the configured server. Catalog access/key validation does not guarantee a
 cloud model is available to your account or that you have sufficient credits.
@@ -212,7 +214,8 @@ information. Notes are the reliable way to carry essential facts into each reque
 
 ## Rename and move a conversation
 
-Use `/rename`, `/export`, or `/import` to open the corresponding dialog. Exports
+Use `/rename`, `/export`, or `/import` to open the corresponding dialog, or type the
+title or path after the command (`/rename My project`). Exports
 use a versioned `.nightowl.json` format. Import creates a separate conversation
 in your current workspace, with fresh IDs, and never starts a model request.
 In the app, the currently selected provider remains selected after import.
@@ -239,15 +242,20 @@ interrupted. Headless imports have no selected provider until you open the chat.
 
 | Key | Action |
 |---|---|
-| Enter / Shift+Enter | Send / new line |
+| Enter | Send |
+| Ctrl+J | New line (Shift+Enter also works in terminals that report it) |
 | `/` | Open the command menu |
 | Esc | Stop the current reply, or close the menu |
-| Ctrl+C | Quit |
+| PageUp / PageDown | Scroll the conversation |
+| Ctrl+Home / Ctrl+End | Jump to the start / end |
+| Ctrl+C | Copy the selected text, or quit when nothing is selected |
+
+`/copy` copies the last reply. Copying needs a terminal that supports OSC 52.
 
 ## Development
 
 ```bash
-bun run test        # core persistence/recovery, config, AI layer, full UI
+bun run test        # Rust backend tests (persistence, recovery, context, providers), then full UI
 bun run typecheck
 bun run build:cli   # compile for the current OS/architecture (tested with Bun 1.4.2)
 bun run package:release  # Windows x64 ZIP and SHA-256, including licenses
@@ -263,8 +271,9 @@ interactive terminal behavior or binary support. Real OpenRouter chat was tested
 manually. Ollama's HTTP integration has automated fixture coverage; real local
 inference remains an alpha testing gap.
 
-The UI lives in `packages/cli`; `packages/core` owns configuration, AI requests,
-session lifecycle, and SQLite storage without importing React.
+The UI lives in `packages/cli`; the Rust backend in `backend/` owns configuration,
+AI requests, session lifecycle, and SQLite storage. The UI reaches it through
+`packages/cli/src/backend` ([protocol](docs/rust-backend.md)).
 See [the persistence implementation](docs/persistent-sessions.md),
 [provider setup and switching](docs/provider-switching.md),
 [context and task memory](docs/context-and-memory.md),

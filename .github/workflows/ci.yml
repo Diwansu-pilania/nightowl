@@ -23,6 +23,9 @@ jobs:
         with:
           bun-version: 1.4.2
       - run: bun install --frozen-lockfile --ignore-scripts
+      # GitHub-hosted runners ship rustup with a stable toolchain.
+      - run: cargo fmt --check --manifest-path backend/Cargo.toml
+      - run: cargo clippy --locked --all-targets --manifest-path backend/Cargo.toml -- -D warnings
       - run: bun run typecheck
       - run: bun run test
 
