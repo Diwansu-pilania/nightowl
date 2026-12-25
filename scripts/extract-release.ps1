@@ -19,4 +19,6 @@ try {
     $archive.Dispose()
 }
 
-Expand-Archive -LiteralPath $ArchivePath -DestinationPath $DestinationPath -ErrorAction Stop
+# Not Expand-Archive: when started from PowerShell 7 (as on GitHub's runners), Windows
+# PowerShell inherits its module path and loads a version it cannot run.
+[System.IO.Compression.ZipFile]::ExtractToDirectory($ArchivePath, $DestinationPath)

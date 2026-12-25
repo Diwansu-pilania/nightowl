@@ -2,6 +2,8 @@
 
 Implemented on 10 November 2026. This builds on Phase 1 and changes ownership of
 chat state: `packages/core` now owns the session and `packages/cli` renders it.
+(Since December 2026 the session is owned by the Rust backend in `backend/`;
+see [the Rust backend](rust-backend.md). Behavior and storage format are unchanged.)
 Updated for [provider switching](provider-switching.md) and [context management](context-and-memory.md).
 
 ![Persistence and recovery: save before network, checkpoint streaming text, flush status, and recover unfinished attempts without retrying](diagrams/session-lifecycle.png)

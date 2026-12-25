@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+Move the backend to Rust. Configuration, provider discovery/validation,
+streaming chat, context building, and SQLite persistence now run in a
+`nightowl-backend` process; the OpenTUI interface talks to it over JSON lines
+on stdin/stdout and never receives API keys. The SQLite schema (version 3),
+settings files, and export format are unchanged, so existing sessions open as
+before. Building from source now requires a Rust toolchain, and release
+archives include `nightowl-backend.exe` next to `nightowl.exe`.
+
+Interface: styled Markdown with nested lists and aligned tables, `/copy`,
+keyboard scrolling, titles and paths typed after `/rename`, `/export` and
+`/import`, a filter in `/sessions`, a progress indicator and context usage in
+the status bar, and layouts that fit small terminals. Entering a model ID by
+hand moved from Ctrl+M, which terminals cannot tell apart from Enter, to Ctrl+O.
+Fixed: clicking the conversation stopped typing, the command menu was drawn
+behind messages, and pressing Enter twice could import a conversation twice.
+
 ## 0.1.0-alpha.2 — 2026-11-11
 
 Fix Windows release ZIP extraction. The alpha.1 archive contained a `./` root

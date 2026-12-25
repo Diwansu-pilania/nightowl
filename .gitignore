@@ -42,3 +42,6 @@ credentials.json
 
 # Finder (MacOS) folder config
 .DS_Store
+
+# Rust backend build output
+backend/target

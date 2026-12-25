@@ -1,4 +1,4 @@
-import type { ProviderRegistry, SessionController } from "@nightowl/core";
+import type { ProviderClient, SessionClient } from "./backend/session";
 import { Header } from "./components/header";
 import { InputBar } from "./components/input-bar";
 import { MessageList } from "./components/message-list";
@@ -21,6 +21,7 @@ import { ToastProvider } from "./providers/toast";
 export function App() {
     const { messages, sessionChoices, storageError, showModels, contextPanel, contextError, lastContext, sessionAction } = useChat();
     const inConversation = messages.length > 0;
+    const panelOpen = sessionChoices !== null || showModels || contextPanel !== null || sessionAction !== null;
 
     return (
         <box
@@ -32,12 +33,13 @@ export function App() {
             gap={inConversation ? 1 : 2}
             paddingBottom={inConversation ? 1 : 0}
         >
-            {inConversation ? <MessageList /> : <Header />}
+            {inConversation ? <MessageList disabled={panelOpen} /> : <Header />}
             {storageError && <text flexShrink={0} fg="#F44336" wrapMode="word">{storageError}</text>}
             {contextError && <text flexShrink={0} fg="#F44336" wrapMode="word">{contextError}</text>}
             {lastContext?.compacted && <text flexShrink={0} fg="gray" wrapMode="word">Older context reduced locally · originals saved · /context to inspect</text>}
-            <box width="100%" paddingX={2} flexShrink={0}>
-                <InputBar disabled={sessionChoices !== null || showModels || contextPanel !== null || sessionAction !== null} />
+            {/* Above the conversation, so its command menu is drawn over the messages. */}
+            <box width="100%" paddingX={2} flexShrink={0} zIndex={1}>
+                <InputBar disabled={panelOpen} />
             </box>
             {sessionChoices !== null && <SessionPicker sessions={sessionChoices} />}
             {showModels && <ModelPicker />}
@@ -48,16 +50,16 @@ export function App() {
 }
 
 type RootProps = {
-    controller: SessionController;
-    providers?: ProviderRegistry;
+    session: SessionClient;
+    providers: ProviderClient;
     initialSetup?: boolean;
 };
 
 /** App + all of its context providers. */
-export function Root({ controller, providers, initialSetup }: RootProps) {
+export function Root({ session, providers, initialSetup }: RootProps) {
     return (
         <ToastProvider>
-            <ChatProvider controller={controller} providers={providers} initialSetup={initialSetup}>
+            <ChatProvider session={session} providers={providers} initialSetup={initialSetup}>
                 <App />
             </ChatProvider>
         </ToastProvider>

@@ -3,6 +3,9 @@
 This is a study guide for Phase 1: what was built, how every piece works, why
 it was built that way, and what to say about it in an interview.
 
+> Historical: this describes the original TypeScript implementation. Chat,
+> sessions, and storage now live in the Rust backend; see [rust-backend.md](rust-backend.md).
+
 ---
 
 ## 1. What Phase 1 adds (the user's view)

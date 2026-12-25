@@ -1,5 +1,7 @@
-import { join } from "node:path";
-import { ProviderRegistry, ProviderSettingsStore, SessionController, SessionStore, canonicalWorkspace, getDataDirectory, getConfigProblem, readSessionExport, writeSessionExport } from "@nightowl/core";
+import { realpathSync } from "node:fs";
+import { Backend } from "./backend/process";
+import { SessionClient } from "./backend/session";
+import type { Session } from "./backend/types";
 import { HELP, parseOptions } from "./lib/options";
 import metadata from "../package.json";
 
@@ -7,61 +9,50 @@ async function main() {
     const options = parseOptions(process.argv.slice(2));
     if (options.help) { console.log(HELP); return; }
     if (options.version) { console.log(`NightOwl ${metadata.version}`); return; }
-    const workspace = canonicalWorkspace(process.cwd());
-    const store = new SessionStore(join(getDataDirectory(), "sessions.sqlite"));
-    let controller: SessionController | undefined;
+    // Resolve links here: Rust would also expand 8.3 names and mapped drives, hiding
+    // conversations saved under the path this returns.
+    const cwd = realpathSync(process.cwd());
+    const backend = Backend.start();
+    let interactive = false;
     try {
         if (options.list) {
-            const sessions = store.list(workspace);
+            const sessions = await backend.request<Session[]>("workspace.sessions", { cwd });
             if (sessions.length === 0) console.log("No saved conversations in this workspace.");
             for (const session of sessions) console.log(`${session.id}\t${JSON.stringify(session.title)}`);
             return;
         }
         if (options.importPath) {
-            const session = store.importSession(readSessionExport(options.importPath), workspace);
+            const session = await backend.request<Session>("workspace.import", { cwd, path: options.importPath });
             console.log(`Imported ${session.id}. No model was called. Resume with --resume ${session.id}.`);
             return;
         }
-        if (options.exportPath || options.title) {
-            const id = options.sessionId ?? store.list(workspace)[0]?.id;
-            if (!id) throw new Error("No saved conversation in this workspace. Start a chat first.");
-            if (options.exportPath) {
-                writeSessionExport(options.exportPath, store.exportSession(id, workspace));
-                console.log(`Exported conversation to ${options.exportPath}. The file contains chat text and task notes.`);
-            } else {
-                store.acquire(id, workspace);
-                store.rename(id, options.title!);
-                console.log(`Renamed ${id}.`);
-            }
+        if (options.exportPath) {
+            await backend.request("workspace.export", { cwd, sessionId: options.sessionId, path: options.exportPath });
+            console.log(`Exported conversation to ${options.exportPath}. The file contains chat text and task notes.`);
             return;
         }
-        const providers = new ProviderRegistry({ settings: new ProviderSettingsStore(getDataDirectory()) });
-        const config = providers.initialConfig();
-        controller = new SessionController({
-            store, workspace, config, configProblem: getConfigProblem(config),
-            sessionId: options.sessionId, startNew: options.startNew,
-            resolveConfig: providers.configFor, preferConfig: providers.hasEnvironmentSelection,
-        });
+        if (options.title) {
+            const { sessionId } = await backend.request<{ sessionId: string }>("workspace.rename", { cwd, sessionId: options.sessionId, title: options.title });
+            console.log(`Renamed ${sessionId}.`);
+            return;
+        }
+        const { session, providers, configProblem } = await SessionClient.open(backend, { cwd, sessionId: options.sessionId, startNew: options.startNew });
         // Help/list/version do not load the native terminal renderer.
         const [{ createCliRenderer }, { createRoot }, { Root }] = await Promise.all([
             import("@opentui/core"), import("@opentui/react"), import("./app"),
         ]);
         const renderer = await createCliRenderer({ targetFps: 60, exitOnCtrlC: false });
-        const close = () => controller?.dispose();
-        process.once("exit", close);
+        interactive = true;
+        // If this process dies, closing the pipe still makes the backend save and exit.
+        process.once("exit", () => backend.closeSync());
         process.once("SIGTERM", () => { renderer.destroy(); });
         renderer.once("destroy", () => {
-            close();
-            process.exit(0);
+            void backend.close().finally(() => process.exit(0));
         });
-        createRoot(renderer).render(<Root controller={controller} providers={providers}
-            initialSetup={options.setup || !providers.hasConfiguration || !!getConfigProblem(controller.config)} />);
-    } catch (error) {
-        controller?.dispose();
-        store.close();
-        throw error;
+        createRoot(renderer).render(<Root session={session} providers={providers}
+            initialSetup={options.setup || !providers.hasConfiguration || !!configProblem} />);
     } finally {
-        if (!controller) store.close();
+        if (!interactive) await backend.close();
     }
 }
 

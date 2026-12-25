@@ -35,7 +35,7 @@ export function CommandMenu({
     }
 
     return (
-        <scrollbox ref={scrollBoxRef} height={visibleHeight}>
+        <scrollbox ref={scrollBoxRef} focusable={false} height={visibleHeight}>
             {filtered.map((cmd, index) => {
                 const isSelected = index ===selectedIndex;
 
@@ -46,18 +46,18 @@ export function CommandMenu({
                         paddingX={1}
                         height={1}
                         overflow="hidden"
-                        backgroundColor={isSelected ? "blue" : undefined}
+                        backgroundColor={isSelected ? "#264F78" : undefined}
                         onMouseMove={() => onSelect(index)}
                         onMouseDown={() => onExecute(index)}
 
                     >   
                     <box width ={COMMAND_COL_WIDTH} flexShrink={0}>
-                        <text selectable={false} fg={isSelected ? "black":"white"}>
+                        <text selectable={false} fg="white">
                             /{cmd.name}
                         </text>
                     </box>
                     <box flexGrow={1} flexShrink={1} overflow="hidden">
-                        <text selectable={false} fg={isSelected ? "black":"gray"}>
+                        <text selectable={false} fg={isSelected ? "white":"gray"}>
                             {cmd.description}
                         </text>
                     </box>

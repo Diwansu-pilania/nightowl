@@ -7,7 +7,7 @@ use the same images.
 
 ## Architecture
 
-NightOwl's terminal UI observes a core-owned session. Provider discovery and
+NightOwl's terminal UI observes a session owned by the Rust backend process. Provider discovery and
 validation are separate from streamed chat; SQLite holds conversation data,
 while preferences and optional credentials use separate JSON files. Ollama is
 a separate service, even when it runs on the same machine.
@@ -17,9 +17,10 @@ a separate service, even when it runs on the same machine.
 [Edit the drawing](architecture.excalidraw). Implementation:
 [terminal entry point](../../packages/cli/src/index.tsx),
 [React subscription](../../packages/cli/src/providers/chat/index.tsx),
-[session controller](../../packages/core/src/sessions/controller.ts),
-[provider registry](../../packages/core/src/providers/registry.ts), and
-[AI adapter](../../packages/core/src/ai/model.ts).
+[backend client](../../packages/cli/src/backend/session.ts),
+[session controller](../../backend/src/controller.rs),
+[provider registry](../../backend/src/registry.rs), and
+[model client](../../backend/src/chat.rs).
 
 ## Context assembly
 
@@ -32,8 +33,8 @@ must be saved before a provider request starts.
 
 [Edit the drawing](context-assembly.excalidraw). Read
 [context and task memory](../context-and-memory.md); implementation:
-[context builder](../../packages/core/src/context/builder.ts) and
-[session controller](../../packages/core/src/sessions/controller.ts).
+[context builder](../../backend/src/context.rs) and
+[session controller](../../backend/src/controller.rs).
 
 ## Model switching
 
@@ -47,8 +48,8 @@ original attribution, and interrupted text is labeled incomplete in context.
 [Edit the drawing](model-switching.excalidraw). Read
 [provider switching](../provider-switching.md); implementation:
 [model picker](../../packages/cli/src/components/model-picker.tsx),
-[provider registry](../../packages/core/src/providers/registry.ts), and
-[session controller](../../packages/core/src/sessions/controller.ts).
+[provider registry](../../backend/src/registry.rs), and
+[session controller](../../backend/src/controller.rs).
 
 ## Session lifecycle and recovery
 
@@ -61,8 +62,8 @@ checkpointed text and marks unfinished attempts interrupted without retrying.
 
 [Edit the drawing](session-lifecycle.excalidraw). Read
 [persistent sessions](../persistent-sessions.md); implementation:
-[session controller](../../packages/core/src/sessions/controller.ts) and
-[SQLite session store](../../packages/core/src/storage/session-store.ts).
+[session controller](../../backend/src/controller.rs) and
+[SQLite session store](../../backend/src/store.rs).
 
 ## Edit and export
 

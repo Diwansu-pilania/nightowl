@@ -261,6 +261,7 @@ Keep model/provider attribution next to replies, and expose streaming/saving/com
 ### Milestone 1 — Core and persistence
 
 - Extract session/controller and AI logic into `packages/core` without changing existing chat behavior.
+  (Later replaced by the Rust backend in `backend/`; see rust-backend.md.)
 - Add canonical types, transactional SQLite storage, migrations, stream checkpoints, and restart recovery.
 - Implement session list/resume/rename plus export/import validation.
 
