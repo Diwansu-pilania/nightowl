@@ -46,6 +46,7 @@ try {
     if ((db.query("SELECT COUNT(*) AS count FROM attempts").get() as { count: number }).count !== 0) throw new Error("Import unexpectedly created a request attempt.");
     db.close();
     for (const file of ["LICENSE", "THIRD_PARTY_NOTICES.txt", "BUN-LICENSE.md", "REBUILD.md", "nightowl-backend.exe"]) if (!readdirSync(directory).includes(file)) throw new Error(`Missing ${file}`);
+    if (/vcruntime\d+\.dll/i.test(readFileSync(join(directory, "nightowl-backend.exe"), "latin1"))) throw new Error("The backend depends on the Visual C++ runtime.");
     console.log("PASS: Windows ZIP paths/extraction, CLI and Rust backend, checksum, portable sessions, dotenv isolation, and license notices.");
 } finally {
     const target = resolve(directory);
